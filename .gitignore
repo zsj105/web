@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist (2).zip
+dist (3).zip
+dist (4).zip
+dist (5).zip
+dist.zip
+.vscode/
+*.local

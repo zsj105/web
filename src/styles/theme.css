@@ -1,0 +1,44 @@
+/* 企业微信风格现代深蓝/毛玻璃主题设计系统 */
+:root {
+  /* 品牌色与状态色 */
+  --qy-primary: #1890ff;
+  --qy-primary-hover: #40a9ff;
+  --qy-primary-light: rgba(24, 144, 255, 0.1);
+  --qy-success: #52c41a;
+  --qy-warning: #faad14;
+  --qy-danger: #ff4d4f;
+  
+  /* 渐变与背景色彩 */
+  --bg-gradient-pc: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  --bg-gradient-mobile: linear-gradient(180deg, #1890ff 0%, #f5f7fa 25%, #f5f7fa 100%);
+  
+  /* 现代毛玻璃面板属性 */
+  --glass-bg: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.45);
+  --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.08);
+  --glass-blur: blur(8px);
+  
+  /* 边框圆角 */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  
+  /* 动效过渡 */
+  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 高级毛玻璃面板工具类 */
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: var(--radius-md);
+  transition: var(--transition-smooth);
+}
+
+.glass-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px 0 rgba(31, 38, 135, 0.12);
+}
