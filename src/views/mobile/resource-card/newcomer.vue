@@ -1,13 +1,5 @@
 ﻿<template>
   <div class="page-container">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <div class="header-left">
-        <h1 class="page-title">新人跟进中心</h1>
-        <span class="record-count" v-if="total > 0">{{ total }} 位新人</span>
-      </div>
-    </div>
-
     <!-- 筛选区域 -->
     <div class="filter-section">
       <div class="filter-row">
@@ -24,10 +16,10 @@
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
-        <el-checkbox v-model="showAll" @change="handleSearch">
-          <span class="checkbox-text">显示已转正</span>
+        <el-checkbox v-model="showAll" @change="(val: boolean) => onFilterChange(val, 'all')">
+          <span class="checkbox-text">显示全部人</span>
         </el-checkbox>
-        <el-checkbox v-model="showFailed" @change="handleSearch">
+        <el-checkbox v-model="showFailed" @change="(val: boolean) => onFilterChange(val, 'failed')">
           <span class="checkbox-text">显示未通过</span>
         </el-checkbox>
       </div>
@@ -123,6 +115,8 @@
           <!-- 卡片底部 -->
           <div class="card-footer">
             <el-button size="small" type="primary" @click="handleAction(item)" v-if="item.candidate_status < 6 && item.candidate_status >= 0">跟进</el-button>
+            <el-button size="small" type="warning" @click="handleGiveUpQuick(item)" v-if="item.candidate_status === 3">放弃入岗</el-button>
+            <el-button size="small" type="warning" @click="handleGiveUpQuick(item)" v-if="item.candidate_status === 4">放弃入职</el-button>
             <el-button size="small" type="danger" @click="handleFailQuick(item)" v-if="item.candidate_status === 4 || item.candidate_status === 5">未通过</el-button>
             <el-button size="small" type="info" @click="showLogs(item)">日志</el-button>
             <el-button v-if="isHR" size="small" type="warning" @click="showTransferDialog(item)">转移</el-button>
@@ -180,10 +174,12 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <div class="op-btns">
               <el-button type="primary" link @click="handleAction(row)" v-if="row.candidate_status < 6 && row.candidate_status >= 0">跟进</el-button>
+              <el-button type="warning" link @click="handleGiveUpQuick(row)" v-if="row.candidate_status === 3">放弃入岗</el-button>
+              <el-button type="warning" link @click="handleGiveUpQuick(row)" v-if="row.candidate_status === 4">放弃入职</el-button>
               <el-button type="danger" link @click="handleFailQuick(row)" v-if="row.candidate_status === 4 || row.candidate_status === 5">未通过</el-button>
               <el-button v-if="isHR" type="info" link @click="showLogs(row)">日志</el-button>
               <el-button type="warning" link @click="showTransferDialog(row)">转移</el-button>
@@ -236,6 +232,7 @@
             :type="index === 0 ? 'primary' : ''"
           >
             <div class="log-content">
+              <div class="log-operator">{{ log.create_name }}</div>
               <div class="log-remark">{{ log.remark }}</div>
             </div>
           </el-timeline-item>
@@ -297,6 +294,7 @@ const newcomers = ref([])
 const searchKeyword = ref('')
 const showAll = ref(false)
 const showFailed = ref(false)
+const filterType = ref<number | null>(null)
 
 const logDrawerShow = ref(false)
 const logLoading = ref(false)
@@ -323,11 +321,8 @@ const fetchNewcomers = async () => {
     if (searchKeyword.value) {
       params.keyword = searchKeyword.value
     }
-    if (!showAll.value) {
-      params.not_confirmed = true
-    }
-    if (showFailed.value) {
-      params.show_failed = true
+    if (filterType.value !== null) {
+      params.filter_type = filterType.value
     }
     const res = await getNewcomerList(params)
     newcomers.value = res.data || []
@@ -335,6 +330,19 @@ const fetchNewcomers = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const onFilterChange = (val: boolean, which: string) => {
+  if (which === 'all') {
+    showAll.value = val
+    if (val) showFailed.value = false
+  } else {
+    showFailed.value = val
+    if (val) showAll.value = false
+  }
+  filterType.value = showAll.value ? 1 : showFailed.value ? 2 : null
+  currentPage.value = 1
+  fetchNewcomers()
 }
 
 const handleSearch = () => {
@@ -398,6 +406,37 @@ const handleFailQuick = async (row) => {
       if (res.penalty) {
         ElMessage.warning(res.penalty)
       }
+      fetchNewcomers()
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '网络错误')
+  }
+}
+
+const handleGiveUpQuick = async (row) => {
+  const info = row.candidate_status === 3
+    ? { target: -8, text: '放弃入岗', label: '入岗' }
+    : { target: -9, text: '放弃入职', label: '入职' }
+  try {
+    await ElMessageBox.confirm(
+      `确认【${row.candidate_name}】${info.text}？`,
+      '操作确认',
+      { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const res = await updateProgress({
+      batch_no: row.batch_no,
+      candidate_status: info.target,
+      candidate_id: row.candidate_id,
+      remark: `快捷操作：${info.text}`
+    })
+    if (res.code === 0) {
+      ElMessage.success(`已标记为${info.text}`)
       fetchNewcomers()
     } else {
       ElMessage.error(res.msg || '操作失败')
@@ -477,7 +516,7 @@ const formatTime = (d) => {
 }
 
 const candidateStatusText = (s) => {
-  const map = { 3: '面试通过', 4: '试岗中', 5: '试用期', 6: '转正', '-4': '试岗淘汰', '-5': '试用淘汰' }
+  const map = { 3: '面试通过', 4: '试岗中', 5: '试用期', 6: '转正', '-1': '简历不通过', '-2': '放弃', '-3': '面试不通过', '-4': '试岗淘汰', '-5': '试用淘汰', '-6': '淘汰', '-7': '邀约失败', '-8': '放弃入岗', '-9': '放弃入职' }
   return map[s] || '跟进中'
 }
 
@@ -526,34 +565,6 @@ onMounted(async () => {
 .checkbox-text {
   font-size: 14px;
   color: #475569;
-}
-
-/* 页面头部 */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding: 0 4px;
-}
-
-.header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.page-title {
-  font-size: 22px;
-  font-weight: 800;
-  color: #1e293b;
-  margin: 0;
-}
-
-.record-count {
-  font-size: 13px;
-  color: #64748b;
-  font-weight: 500;
 }
 
 /* 卡片列表 */
@@ -860,6 +871,7 @@ onMounted(async () => {
 /* 日志抽屉 */
 .log-timeline { padding: 20px; }
 .log-content { background: #f8fafc; padding: 10px; border-radius: 8px; }
+.log-operator { display: inline-block; font-size: 13px; font-weight: 600; color: #f472b6; background: #fdf2f8; padding: 2px 10px; border-radius: 10px; margin-bottom: 6px; }
 .log-remark { font-size: 12px; color: #64748b; line-height: 1.4; }
 
 /* 转移弹窗 */

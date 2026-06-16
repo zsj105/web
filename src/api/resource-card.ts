@@ -38,6 +38,14 @@ export function allocateToLeader(data: any): Promise<any> {
   return request.post('/ResourceCard/allocate_to_leader', data)
 }
 
+export function silentAllocate(data: any): Promise<any> {
+  return request.post('/ResourceCard/silent_allocate', data)
+}
+
+export function silentDeduct(data: any): Promise<any> {
+  return request.post('/ResourceCard/silent_deduct', data)
+}
+
 export function manualDeduct(data: any): Promise<any> {
   return request.post('/ResourceCard/manual_deduct', data)
 }

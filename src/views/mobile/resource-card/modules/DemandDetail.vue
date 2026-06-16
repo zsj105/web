@@ -116,7 +116,7 @@
             <span class="step-label" :class="{ active: c.status >= 2 }">约面</span>
             <span class="step-label" :class="{ active: c.status >= 3 }">通过</span>
           </div>
-          <div class="candidate-actions" v-if="isHR && c.status < 3">
+          <div class="candidate-actions" v-if="isHR && (c.status < 3 || c.status === 3)">
             <el-button type="primary" link size="small" @click="handleFollowUp(c)">跟进</el-button>
           </div>
         </div>

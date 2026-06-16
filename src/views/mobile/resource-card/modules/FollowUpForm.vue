@@ -109,7 +109,8 @@ const availableOptions = computed(() => {
   }
   if (s === 1) {
     return [
-      { label: '约面试', value: 2, type: 'primary' }
+      { label: '约面成功', value: 2, type: 'primary' },
+      { label: '约面失败', value: -7, type: 'danger' }
     ]
   }
   if (s === 2) {
@@ -119,11 +120,16 @@ const availableOptions = computed(() => {
       { label: '放弃', value: -2, type: 'info' }
     ]
   }
+  if (s === 3) {
+    return [
+      { label: '放弃入岗', value: -8, type: 'info' }
+    ]
+  }
   return []
 })
 
 const statusText = (s) => {
-  const map = { 1: '简历通过', 2: '约面试', 3: '面试通过', '-1': '简历不通过', '-2': '放弃', '-3': '面试不通过' }
+  const map = { 1: '简历通过', 2: '约面成功', 3: '面试通过', '-1': '简历不通过', '-2': '放弃', '-3': '面试不通过', '-7': '约面失败' }
   return map[s] || '-'
 }
 
@@ -146,7 +152,7 @@ const handleSubmit = async () => {
   if (s === 2) form.value.interview_name = name
   if (s === 3) form.value.interview_pass_name = name
 
-  if (s === -1 || s === -2 || s === -3) {
+  if (s === -1 || s === -2 || s === -3 || s === -7) {
     form.value.rejected_candidate_id = props.candidate?.id ?? null
     form.value.rejected_type = s === -1 ? 'resume' : s === -2 ? 'giveup' : 'interview'
   }

@@ -20,15 +20,19 @@
         <span class="status-hint">{{ statusHint }}</span>
       </div>
 
-      <!-- 面试通过 → 选择试岗开始日期 -->
+      <!-- 面试通过 → 选择试岗开始日期 或 放弃入岗 -->
       <div class="form-section" v-if="row.candidate_status === 3">
-        <div class="section-title">试岗跟进</div>
-        <el-form-item label="试岗开始日期" required>
+        <div class="section-title">入职选择</div>
+        <el-radio-group v-model="form.action_type" style="margin-bottom: 12px">
+          <el-radio label="enter_trial" class="radio-pass">进入试岗</el-radio>
+          <el-radio label="give_up" class="radio-fail">放弃入岗</el-radio>
+        </el-radio-group>
+        <el-form-item v-if="form.action_type === 'enter_trial'" label="试岗开始日期" required>
           <el-date-picker v-model="form.trial_start_date" type="date" placeholder="选择试岗开始日期" style="width: 100%" value-format="YYYY-MM-DD" />
         </el-form-item>
       </div>
 
-      <!-- 试岗中 → 试岗结果(是否通过) + 试用期开始日期 -->
+      <!-- 试岗中 → 试岗结果(通过/不通过/放弃入职) + 试用期开始日期 -->
       <div class="form-section" v-if="row.candidate_status === 4">
         <div class="section-title">试岗结果与试用期</div>
         <div class="grid-2">
@@ -36,6 +40,7 @@
             <el-radio-group v-model="form.trial_result">
               <el-radio label="通过" class="radio-pass">通过</el-radio>
               <el-radio label="不通过" class="radio-fail">不通过</el-radio>
+              <el-radio label="放弃入职" class="radio-giveup">放弃入职</el-radio>
             </el-radio-group>
           </el-form-item>
           <el-form-item v-if="form.trial_result === '通过'" label="试用期开始日期" required>
@@ -100,6 +105,7 @@ const form = ref({
   batch_no: props.row.batch_no,
   candidate_status: null,
   remark: '',
+  action_type: 'enter_trial',
   trial_start_date: props.row.trial_start_date,
   trial_result: props.row.trial_result || '',
   probation_start_date: props.row.probation_start_date,
@@ -125,13 +131,13 @@ const statusBannerTagType = computed(() => {
 })
 
 const statusBannerText = computed(() => {
-  const map = { 3: '面试通过', 4: '试岗中', 5: '试用期', 6: '已入职', '-4': '试岗淘汰', '-5': '试用淘汰' }
+  const map = { 3: '面试通过', 4: '试岗中', 5: '试用期', 6: '已入职', '-4': '试岗淘汰', '-5': '试用淘汰', '-8': '放弃入岗', '-9': '放弃入职' }
   return map[curStatus.value] || '跟进中'
 })
 
 const statusHint = computed(() => {
   const map = {
-    3: '请设置试岗开始日期，确认候选人进入试岗阶段',
+    3: '请选择进入试岗或放弃入岗',
     4: '请评定试岗结果，若通过则设置试用期开始日期',
     5: '请评定试用结果，若通过则设置转正日期与薪资',
     6: '该候选人已正式入职，流程已完结',
@@ -143,22 +149,30 @@ const statusHint = computed(() => {
 
 const canSubmit = computed(() => {
   const s = curStatus.value
-  if (s === 3) return !!form.value.trial_start_date
-  if (s === 4) return !!form.value.trial_result && (form.value.trial_result === '不通过' || !!form.value.probation_start_date)
+  if (s === 3) return form.value.action_type === 'give_up' || !!form.value.trial_start_date
+    if (s === 4) {
+      if (form.value.trial_result === '放弃入职') return true
+    return !!form.value.trial_result && (form.value.trial_result === '不通过' || !!form.value.probation_start_date)
+  }
   if (s === 5) return !!form.value.probation_result && (form.value.probation_result === '不通过' || !!form.value.regular_date)
   return false
 })
 
 const submitBtnText = computed(() => {
   if (!canSubmit.value) return '请完成必填项'
+  if (curStatus.value === 3 && form.value.action_type === 'give_up') return '确认放弃入岗'
+  if (curStatus.value === 4 && form.value.trial_result === '放弃入职') return '确认放弃入职'
   const map = { 3: '确认进入试岗', 4: '确认提交结果', 5: '确认提交结果' }
   return map[curStatus.value] || '保存更新'
 })
 
 const getTargetStatus = () => {
   const s = curStatus.value
-  if (s === 3) return 4
-  if (s === 4) return form.value.trial_result === '通过' ? 5 : -4
+  if (s === 3) return form.value.action_type === 'give_up' ? -8 : 4
+  if (s === 4) {
+    if (form.value.trial_result === '放弃入职') return -9
+    return form.value.trial_result === '通过' ? 5 : -4
+  }
   if (s === 5) return form.value.probation_result === '通过' ? 6 : -5
   return null
 }
@@ -242,6 +256,7 @@ const handleSubmit = async () => {
 
 .radio-pass { color: #22c55e; font-weight: 600; }
 .radio-fail { color: #ef4444; font-weight: 600; }
+.radio-giveup { color: #f59e0b; font-weight: 600; }
 
 .footer-actions {
   margin-top: 32px;

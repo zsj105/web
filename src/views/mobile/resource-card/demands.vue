@@ -35,6 +35,19 @@
           <el-icon class="search-icon"><Search /></el-icon>
         </template>
       </el-input>
+      <el-select
+        v-model="searchStatus"
+        placeholder="全部状态"
+        clearable
+        class="status-select"
+        @change="handleSearch"
+      >
+        <el-option label="审批中" :value="0" />
+        <el-option label="招聘中" :value="1" />
+        <el-option label="已完成" :value="5" />
+        <el-option label="已撤回" :value="-1" />
+        <el-option label="已驳回" :value="-2" />
+      </el-select>
     </div>
 
     <!-- 移动端：卡片式列表 -->
@@ -111,11 +124,11 @@
               <!-- 进度指示器 -->
               <div class="progress-section" v-if="item.candidates && item.candidates.length > 0">
                 <div class="progress-header">
-                  <span class="candidate-count">候选人 {{ item.candidates.filter(c => c.status >= 0).length }}人</span>
+                  <span class="candidate-count">候选人 {{ item.candidates.filter(visibleCandidate).length }}人</span>
                 </div>
                 <div class="candidate-list">
                   <div 
-                    v-for="c in item.candidates.filter(c => c.status >= 0).slice(0, 3)" 
+                    v-for="c in item.candidates.filter(visibleCandidate).slice(0, 3)" 
                     :key="c.id"
                     class="candidate-item"
                   >
@@ -125,12 +138,12 @@
                         v-for="step in 3" 
                         :key="step"
                         class="step-dot"
-                        :class="{ active: c.status >= step }"
+                        :class="{ active: candidateMaxStep(c.status) >= step }"
                       ></span>
                     </div>
                   </div>
-                  <span v-if="item.candidates.filter(c => c.status >= 0).length > 3" class="more-text">
-                    +{{ item.candidates.filter(c => c.status >= 0).length - 3 }}人
+                  <span v-if="item.candidates.filter(visibleCandidate).length > 3" class="more-text">
+                    +{{ item.candidates.filter(visibleCandidate).length - 3 }}人
                   </span>
                 </div>
               </div>
@@ -255,49 +268,49 @@
         <el-table-column label="人资简历" min-width="70">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in row.candidates.filter(item => item.status >= 0)" :key="c.id" :class="getCandidateClass(c.status)">
+              <span v-for="c in row.candidates.filter(visibleCandidate)" :key="c.id" :class="getCandidateClass(c.status)">
                 {{ c.candidate_name }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter(item => item.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="部门通过" min-width="65">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in row.candidates.filter(item => item.status >= 0)" :key="c.id" :class="c.status >= 1 ? 'step-passed' : ''">
-                {{ c.status >= 1 ? '✓' : '-' }}
+              <span v-for="c in row.candidates.filter(visibleCandidate)" :key="c.id" :class="candidateMaxStep(c.status) >= 1 ? 'step-passed' : ''">
+                {{ candidateMaxStep(c.status) >= 1 ? '✓' : '-' }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter(item => item.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="人资已约" min-width="65">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in row.candidates.filter(item => item.status >= 0)" :key="c.id" :class="c.status >= 2 ? 'step-passed' : ''">
-                {{ c.status >= 2 ? '✓' : '-' }}
+              <span v-for="c in row.candidates.filter(visibleCandidate)" :key="c.id" :class="candidateMaxStep(c.status) >= 2 ? 'step-passed' : ''">
+                {{ candidateMaxStep(c.status) >= 2 ? '✓' : '-' }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter(item => item.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="面试通过" min-width="65">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in row.candidates.filter(item => item.status >= 0)" :key="c.id" :class="c.status >= 3 ? 'step-passed' : ''">
-                {{ c.status >= 3 ? '✓' : '-' }}
+              <span v-for="c in row.candidates.filter(visibleCandidate)" :key="c.id" :class="candidateMaxStep(c.status) >= 3 ? 'step-passed' : ''">
+                {{ candidateMaxStep(c.status) >= 3 ? '✓' : '-' }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter(item => item.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="跟进" min-width="55" fixed="right">
           <template #default="{ row }">
             <div class="cell-list">
-              <template v-if="isHR && row.candidates && row.candidates.filter(item => item.status >= 0).length > 0">
-                <template v-for="c in row.candidates.filter(item => item.status >= 0)" :key="c.id">
-                  <el-button v-if="c.status < 3" type="primary" link size="small" @click="handleCandidateProgress(row, c)">跟进</el-button>
+              <template v-if="isHR && row.candidates && row.candidates.filter(visibleCandidate).length > 0">
+                <template v-for="c in row.candidates.filter(visibleCandidate)" :key="c.id">
+                  <el-button v-if="row.status !== 5 && (c.status < 3 || c.status === 3)" type="primary" link size="small" @click="handleCandidateProgress(row, c)">跟进</el-button>
                   <span v-else class="empty-text">-</span>
                 </template>
               </template>
@@ -378,6 +391,7 @@
             :type="index === 0 ? 'primary' : ''"
           >
             <div class="log-content">
+              <div class="log-operator">{{ log.create_name }}</div>
               <div class="log-remark">{{ log.remark }}</div>
             </div>
           </el-timeline-item>
@@ -432,6 +446,7 @@ const syncLoading = ref(false)
 const demands = ref([])
 const searchDept = ref(route.query.dept_id || null)
 const searchSpNo = ref('')
+const searchStatus = ref<number | null>(null)
 const deptMap = ref({})
 
 const logDrawerShow = ref(false)
@@ -449,6 +464,7 @@ const pageSize = ref(10)
 const total = ref(0)
 
 let timer = null
+let fetchTimer = null
 let searchTimer = null
 
 const countdowns = shallowRef({})
@@ -489,15 +505,17 @@ const loadDeptMap = async () => {
   } catch {}
 }
 
-const fetchData = async () => {
-  loading.value = true
+const fetchData = async (silent = false) => {
+  if (!silent) loading.value = true
   try {
-    const resDem = await getDemands({ dept_id: searchDept.value || '', sp_no: searchSpNo.value || '', page: currentPage.value, limit: pageSize.value })
-    demands.value = (resDem.data || []).filter(d => d.status < 5 && d.status >= 0)
+    const resDem = await getDemands({ dept_id: searchDept.value || '', sp_no: searchSpNo.value || '', status: searchStatus.value, page: currentPage.value, limit: pageSize.value })
+    demands.value = resDem.data || []
     total.value = resDem.total || 0
   } finally {
-    loading.value = false
-    searchLoading.value = false
+    if (!silent) {
+      loading.value = false
+      searchLoading.value = false
+    }
   }
 }
 
@@ -572,15 +590,24 @@ const getRowClass = ({ row }) => {
   return ''
 }
 
+const candidateMaxStep = (s) => {
+  if (s >= 0) return s
+  if (s === -4 || s === -5) return Math.abs(s)
+  if (s === -8) return 3
+  if (s === -9) return 4
+  return 0
+}
+
 const getCandidateClass = (status) => {
-  if (status < 0) return 'candidate-rejected'
-  if (status >= 3) return 'candidate-passed'
+  if (candidateMaxStep(status) >= 3) return 'candidate-passed'
   return ''
 }
 
+const visibleCandidate = (c) => c.status >= 0 || c.status === -4 || c.status === -5 || c.status === -9
+
 const hasActiveCandidates = (row) => {
   if (!row.candidates || row.candidates.length === 0) return false
-  return row.candidates.some(c => c.status >= 0)
+  return row.candidates.some(visibleCandidate)
 }
 
 const handleSendResumes = (row) => {
@@ -625,6 +652,7 @@ const formatTime = (d) => {
 
 const getDynamicCountdown = (row, now = new Date()) => {
   if (row.status >= 10) return '已入职'
+  if (row.status === 5) return '已完成'
   if (row.status < 0) return '已关闭'
   if (!row.deadline_time) return '-'
   
@@ -643,6 +671,7 @@ const getDynamicCountdown = (row, now = new Date()) => {
 }
 
 const getCountdownClass = (row, now = new Date()) => {
+  if (row.status === 5) return ''
   if (!row.deadline_time) return ''
   const deadline = new Date(row.deadline_time)
   const diff = deadline.getTime() - now.getTime()
@@ -656,9 +685,11 @@ onMounted(() => {
   loadDeptMap()
   fetchData()
   timer = setInterval(updateCountdowns, 1000)
+  fetchTimer = setInterval(() => fetchData(true), 60000)
 })
 onUnmounted(() => {
   if (timer) clearInterval(timer)
+  if (fetchTimer) clearInterval(fetchTimer)
   if (searchTimer) clearTimeout(searchTimer)
 })
 </script>
@@ -686,6 +717,10 @@ onUnmounted(() => {
 .search-icon {
   font-size: 16px;
   color: #94a3b8;
+}
+.status-select {
+  margin-top: 12px;
+  width: 100%;
 }
 /* 页面容器 */
 .page-container { 
@@ -1239,6 +1274,7 @@ onUnmounted(() => {
 /* 日志抽屉 */
 .log-timeline { padding: 20px; }
 .log-content { background: #f8fafc; padding: 10px; border-radius: 8px; }
+.log-operator { display: inline-block; font-size: 13px; font-weight: 600; color: #f472b6; background: #fdf2f8; padding: 2px 10px; border-radius: 10px; margin-bottom: 6px; }
 .log-remark { font-size: 12px; color: #64748b; line-height: 1.4; }
 
   /* 响应式 */

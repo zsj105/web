@@ -1,13 +1,5 @@
 <template>
   <div class="page-container">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <div class="header-left">
-        <h1 class="page-title">新人跟进中心</h1>
-        <span class="record-count" v-if="total > 0">{{ total }} 位新人</span>
-      </div>
-    </div>
-
     <!-- 筛选区域 -->
     <div class="filter-section">
       <div class="filter-row">
@@ -24,10 +16,10 @@
             <el-icon class="search-icon"><Search /></el-icon>
           </template>
         </el-input>
-        <el-checkbox v-model="showAll" @change="handleSearch">
-          <span class="checkbox-text">显示已转正</span>
+        <el-checkbox v-model="showAll" @change="(val: boolean) => onFilterChange(val, 'all')">
+          <span class="checkbox-text">显示全部人</span>
         </el-checkbox>
-        <el-checkbox v-model="showFailed" @change="handleSearch">
+        <el-checkbox v-model="showFailed" @change="(val: boolean) => onFilterChange(val, 'failed')">
           <span class="checkbox-text">显示未通过</span>
         </el-checkbox>
       </div>
@@ -124,7 +116,7 @@
         :page-sizes="[10, 20, 50, 100]"
         size="small"
         background
-        layout="total, prev, pager, next"
+        layout="total, prev, pager, next, sizes"
         :total="total"
         @current-change="fetchNewcomers"
         @size-change="handleSizeChange"
@@ -159,6 +151,7 @@
             :type="index === 0 ? 'primary' : ''"
           >
             <div class="log-content">
+              <div class="log-operator">{{ log.create_name }}</div>
               <div class="log-remark">{{ log.remark }}</div>
             </div>
           </el-timeline-item>
@@ -219,6 +212,7 @@ const newcomers = ref<any[]>([])
 const searchKeyword = ref('')
 const showAll = ref(false)
 const showFailed = ref(false)
+const filterType = ref<number | null>(null)
 
 const logDrawerShow = ref(false)
 const logLoading = ref(false)
@@ -245,11 +239,8 @@ const fetchNewcomers = async () => {
     if (searchKeyword.value) {
       params.keyword = searchKeyword.value
     }
-    if (!showAll.value) {
-      params.not_confirmed = true
-    }
-    if (showFailed.value) {
-      params.show_failed = true
+    if (filterType.value !== null) {
+      params.filter_type = filterType.value
     }
     const res = await getNewcomerList(params)
     newcomers.value = res.data || []
@@ -257,6 +248,19 @@ const fetchNewcomers = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const onFilterChange = (val: boolean, which: string) => {
+  if (which === 'all') {
+    showAll.value = val
+    if (val) showFailed.value = false
+  } else {
+    showFailed.value = val
+    if (val) showAll.value = false
+  }
+  filterType.value = showAll.value ? 1 : showFailed.value ? 2 : null
+  currentPage.value = 1
+  fetchNewcomers()
 }
 
 const handleSearch = () => {
@@ -397,7 +401,7 @@ const formatTime = (d: string) => {
 }
 
 const candidateStatusText = (s: number) => {
-  const map: Record<number, string> = { 3: '面试通过', 4: '试岗中', 5: '试用期', 6: '转正', '-4': '试岗淘汰', '-5': '试用淘汰' }
+  const map: Record<number, string> = { 3: '面试通过', 4: '试岗中', 5: '试用期', 6: '转正', '-1': '简历不通过', '-2': '放弃', '-3': '面试不通过', '-4': '试岗淘汰', '-5': '试用淘汰', '-6': '淘汰', '-7': '邀约失败', '-8': '放弃入岗', '-9': '放弃入职' }
   return map[s] || '跟进中'
 }
 
@@ -415,46 +419,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.page-container {
-  padding: 16px;
-  background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding: 0 4px;
-}
-
-.header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.page-title {
-  font-size: 22px;
-  font-weight: 800;
-  color: #1e293b;
-  margin: 0;
-}
-
-.record-count {
-  font-size: 13px;
-  color: #64748b;
-  font-weight: 500;
-}
+.page-container { display: flex; flex-direction: column; gap: 16px; padding: 16px 20px; height: 100%; box-sizing: border-box; }
 
 .filter-section {
   margin-bottom: 16px;
-  padding: 14px 18px;
-  background: white;
-  border-radius: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #fffafb 0%, #ffffff 100%);
+  border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
@@ -496,9 +467,9 @@ onMounted(async () => {
 }
 
 .table-wrapper {
-  background: linear-gradient(135deg, #fff8f9 0%, #ffffff 100%);
-  padding: 4px;
-  border-radius: 16px;
+  background: linear-gradient(135deg, #fffafb 0%, #ffffff 100%);
+  padding: 16px 20px;
+  border-radius: 8px;
   flex: 1;
   min-height: 0;
   --el-table-current-row-bg-color: transparent;
@@ -550,10 +521,10 @@ onMounted(async () => {
 }
 
 .pagination-wrapper {
-  margin-top: 20px;
   display: flex;
-  justify-content: center;
-  padding: 12px 0;
+  justify-content: flex-end;
+  margin-top: 16px;
+  flex-shrink: 0;
 }
 
 .log-timeline {
@@ -566,6 +537,16 @@ onMounted(async () => {
   border-radius: 8px;
 }
 
+.log-operator {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f472b6;
+  background: #fdf2f8;
+  padding: 2px 10px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
 .log-remark {
   font-size: 12px;
   color: #64748b;

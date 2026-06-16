@@ -36,7 +36,7 @@
           >
             <el-option label="待审批" :value="0" />
             <el-option label="招聘中" :value="1" />
-            <el-option label="已入职" :value="10" />
+            <el-option label="已完成" :value="5" />
             <el-option label="已撤回" :value="-1" />
             <el-option label="已驳回" :value="-2" />
           </el-select>
@@ -142,49 +142,49 @@
         <el-table-column label="人资简历" min-width="70">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in (row.candidates || []).filter((i: any) => i.status >= 0)" :key="c.id" :class="getCandidateClass(c.status)">
+              <span v-for="c in (row.candidates || []).filter(visibleCandidate)" :key="c.id" :class="getCandidateClass(c.status)">
                 {{ c.candidate_name }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter((i: any) => i.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="部门通过" min-width="65">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in (row.candidates || []).filter((i: any) => i.status >= 0)" :key="c.id" :class="c.status >= 1 ? 'step-passed' : ''">
-                {{ c.status >= 1 ? '✓' : '-' }}
+              <span v-for="c in (row.candidates || []).filter(visibleCandidate)" :key="c.id" :class="candidateMaxStep(c.status) >= 1 ? 'step-passed' : ''">
+                {{ candidateMaxStep(c.status) >= 1 ? '✓' : '-' }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter((i: any) => i.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="人资已约" min-width="65">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in (row.candidates || []).filter((i: any) => i.status >= 0)" :key="c.id" :class="c.status >= 2 ? 'step-passed' : ''">
-                {{ c.status >= 2 ? '✓' : '-' }}
+              <span v-for="c in (row.candidates || []).filter(visibleCandidate)" :key="c.id" :class="candidateMaxStep(c.status) >= 2 ? 'step-passed' : ''">
+                {{ candidateMaxStep(c.status) >= 2 ? '✓' : '-' }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter((i: any) => i.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="面试通过" min-width="65">
           <template #default="{ row }">
             <div class="cell-list">
-              <span v-for="c in (row.candidates || []).filter((i: any) => i.status >= 0)" :key="c.id" :class="c.status >= 3 ? 'step-passed' : ''">
-                {{ c.status >= 3 ? '✓' : '-' }}
+              <span v-for="c in (row.candidates || []).filter(visibleCandidate)" :key="c.id" :class="candidateMaxStep(c.status) >= 3 ? 'step-passed' : ''">
+                {{ candidateMaxStep(c.status) >= 3 ? '✓' : '-' }}
               </span>
-              <span v-if="!row.candidates || row.candidates.filter((i: any) => i.status >= 0).length === 0" class="empty-text">-</span>
+              <span v-if="!row.candidates || row.candidates.filter(visibleCandidate).length === 0" class="empty-text">-</span>
             </div>
           </template>
         </el-table-column>
         <el-table-column v-if="isHR" label="跟进" min-width="55" fixed="right">
           <template #default="{ row }">
             <div class="cell-list">
-              <template v-if="row.candidates && row.candidates.filter((i: any) => i.status >= 0).length > 0">
-                <template v-for="c in row.candidates.filter((i: any) => i.status >= 0)" :key="c.id">
-                  <el-button v-if="c.status < 3" type="primary" link size="small" @click="showCandidateFollow(row, c)">跟进</el-button>
+              <template v-if="row.candidates && row.candidates.filter(visibleCandidate).length > 0">
+                <template v-for="c in row.candidates.filter(visibleCandidate)" :key="c.id">
+                  <el-button v-if="row.status !== 5 && (c.status < 3 || c.status === 3)" type="primary" link size="small" @click="showCandidateFollow(row, c)">跟进</el-button>
                   <span v-else class="empty-text">-</span>
                 </template>
               </template>
@@ -323,6 +323,7 @@ const searchSpNo = ref('')
 const searchDeptId = ref<string | null>(null)
 const searchStatus = ref<number | null>(null)
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+let fetchTimer: ReturnType<typeof setInterval> | null = null
 
 const deptMap = ref<Record<string, string>>({})
 const deptList = ref<any[]>([])
@@ -342,7 +343,7 @@ const followPassLabel = computed(() => {
   if (!followCandidate.value) return '简历通过'
   const s = followCandidate.value.status
   if (s === 0) return '简历通过'
-  if (s === 1) return '邀约面试'
+  if (s === 1) return '约面成功'
   if (s === 2) return '面试通过'
   return '简历通过'
 })
@@ -351,22 +352,26 @@ const followFailLabel = computed(() => {
   if (!followCandidate.value) return '简历不通过'
   const s = followCandidate.value.status
   if (s === 0) return '简历不通过'
+  if (s === 1) return '约面失败'
   if (s === 2) return '面试不通过'
   return '简历不通过'
 })
 
-const followAbandonLabel = computed(() => '放弃')
-
-// 部门通过(s=1) 没有失败路径，只显示"邀约面试"
-const followShowFail = computed(() => {
+const followAbandonLabel = computed(() => {
   const s = followCandidate.value?.status
-  return s === 0 || s === 2
+  if (s === 3) return '放弃入岗'
+  return '放弃'
 })
 
-// 只有邀约面试(s=2) 才能放弃
+const followShowFail = computed(() => {
+  const s = followCandidate.value?.status
+  return s === 0 || s === 1 || s === 2
+})
+
+// 邀约面试(s=2)可放弃面试，面试通过(s=3)可放弃入岗
 const followShowAbandon = computed(() => {
   const s = followCandidate.value?.status
-  return s === 2
+  return s === 2 || s === 3
 })
 
 const rejectCount = (kind: 'resume' | 'interview') => {
@@ -392,11 +397,12 @@ const onSearchInput = () => {
 }
 
 const statusText = (s: number) => {
-  const map: Record<number, string> = { 0: '审批中', 1: '招聘中', 10: '已入职', '-1': '已撤回', '-2': '已驳回' }
+  const map: Record<number, string> = { 0: '审批中', 1: '招聘中', 5: '已完成', 10: '已入职', '-1': '已撤回', '-2': '已驳回' }
   return map[s] || '招聘中'
 }
 const statusType = (s: number) => {
   if (s >= 10) return 'success'
+  if (s === 5) return 'success'
   if (s < 0) return 'danger'
   if (s === 0) return 'info'
   return 'primary'
@@ -418,19 +424,29 @@ const formatTime = (d: string) => {
   return d.replace('T', ' ').substring(0, 16)
 }
 
+const candidateMaxStep = (s: number) => {
+  if (s >= 0) return s
+  if (s === -4 || s === -5) return Math.abs(s)
+  if (s === -8) return 3
+  if (s === -9) return 4
+  return 0
+}
+
 const getCandidateClass = (status: number) => {
-  if (status < 0) return 'candidate-rejected'
-  if (status >= 3) return 'candidate-passed'
+  if (candidateMaxStep(status) >= 3) return 'candidate-passed'
   return ''
 }
 
+const visibleCandidate = (c: any) => c.status >= 0 || c.status === -4 || c.status === -5 || c.status === -9
+
 const hasActiveCandidates = (row: any) => {
   if (!row.candidates || row.candidates.length === 0) return false
-  return row.candidates.some((c: any) => c.status >= 0)
+  return row.candidates.some(visibleCandidate)
 }
 
 const getCountdownParts = (row: any) => {
   if (row.status >= 10) return { main: '已入职', sub: '' }
+  if (row.status === 5) return { main: '已完成', sub: '' }
   if (row.status < 0) return { main: '已关闭', sub: '' }
   if (!row.deadline_time || row.deadline_time.startsWith('0001')) return null
   const diff = new Date(row.deadline_time).getTime() - Date.now()
@@ -444,6 +460,7 @@ const getCountdownParts = (row: any) => {
   return { main: `00:${pad(mins)}`, sub: '' }
 }
 const getCountdownClass = (row: any) => {
+  if (row.status === 5) return 'cd-completed'
   if (!row.deadline_time || row.deadline_time.startsWith('0001')) return 'cd-empty'
   if (row.status >= 10) return 'cd-done'
   if (row.status < 0) return 'cd-closed'
@@ -462,8 +479,8 @@ const showCandidateFollow = (demand: any, candidate: any) => {
   followShow.value = true
 }
 
-const fetchData = async () => {
-  loading.value = true
+const fetchData = async (silent = false) => {
+  if (!silent) loading.value = true
   try {
     const params: Record<string, any> = { page: page.value, limit: pageSize.value }
     if (searchSpNo.value) params.sp_no = searchSpNo.value
@@ -473,7 +490,7 @@ const fetchData = async () => {
     demands.value = res.data || []
     total.value = res.total || 0
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
 }
 
@@ -563,6 +580,7 @@ const submitFollow = async () => {
     }
     const failMap: Record<number, { candidate_status: number }> = {
       0: { candidate_status: -1 },
+      1: { candidate_status: -7 },
       2: { candidate_status: -3 },
     }
     let target: any
@@ -576,13 +594,12 @@ const submitFollow = async () => {
         return
       }
     } else {
-      // abandon: 仅 s=2 邀约面试时支持
-      if (s !== 2) {
-        ElMessage.warning('当前状态不支持放弃')
+      if (s !== 2 && s !== 3) {
+        ElMessage.warning('当前状态不支持此操作')
         followLoading.value = false
         return
       }
-      target = { candidate_status: -2 }
+      target = { candidate_status: s === 3 ? -8 : -2 }
     }
     const payload: Record<string, any> = {
       batch_no: followRow.value.batch_no,
@@ -590,7 +607,7 @@ const submitFollow = async () => {
       candidate_id: followCandidate.value?.id,
       remark: followRemark.value,
     }
-    if (target.candidate_status < 0) {
+    if (target.candidate_status < 0 && target.candidate_status !== -8) {
       payload.rejected_candidate_id = followCandidate.value?.id
       payload.rejected_type = target.candidate_status === -1 ? 'resume' : target.candidate_status === -2 ? 'giveup' : 'interview'
     }
@@ -637,9 +654,11 @@ onMounted(async () => {
   countdownTimer = setInterval(() => {
     demands.value = [...demands.value]
   }, 60000)
+  fetchTimer = setInterval(() => fetchData(true), 60000)
 })
 onUnmounted(() => {
   if (countdownTimer) clearInterval(countdownTimer)
+  if (fetchTimer) clearInterval(fetchTimer)
   if (searchTimer) clearTimeout(searchTimer)
 })
 </script>
@@ -733,6 +752,7 @@ onUnmounted(() => {
   opacity: 0.75;
 }
 .cd-empty { background: #f1f5f9; color: #94a3b8; }
+.cd-completed { background: #f0fdf4; color: #16a34a; }
 .cd-done { background: #f0fdf4; color: #16a34a; }
 .cd-closed { background: #f1f5f9; color: #64748b; }
 .cd-normal { background: #eff6ff; color: #2563eb; }

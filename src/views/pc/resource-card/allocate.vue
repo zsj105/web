@@ -10,6 +10,7 @@
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="showAllocateForm">发放资源卡</el-button>
+          <el-button v-if="userStore.rcRole === 'operator'" type="warning" @click="showSilentOps">暗箱操作</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -117,6 +118,82 @@
       </div>
     </el-dialog>
 
+    <el-dialog v-model="silentShow" title="暗箱操作" width="520px" destroy-on-close align-center>
+      <div class="silent-tabs">
+        <div class="silent-tab-header">
+          <div class="silent-tab-item" :class="{ active: silentTab === 'allocate' }" @click="silentTab = 'allocate'">分发卡片</div>
+          <div class="silent-tab-item" :class="{ active: silentTab === 'deduct' }" @click="silentTab = 'deduct'">罚扣卡片</div>
+        </div>
+
+        <div v-show="silentTab === 'allocate'" class="silent-tab-body">
+          <div class="form-label required">资源卡类型</div>
+          <div class="card-type-row">
+            <div class="card-option" :class="{ active: silentAllocForm.card_type === 1, blue: true }" @click="silentAllocForm.card_type = 1">
+              <div class="card-icon"><el-icon><Tickets /></el-icon></div>
+              <div class="card-name">初始资源卡</div>
+              <div class="card-price">¥600/张</div>
+            </div>
+            <div class="card-option" :class="{ active: silentAllocForm.card_type === 2, orange: true }" @click="silentAllocForm.card_type = 2">
+              <div class="card-icon"><el-icon><Star /></el-icon></div>
+              <div class="card-name">补充资源卡</div>
+              <div class="card-price">¥900/张</div>
+            </div>
+          </div>
+
+          <div class="form-label required">分配对象</div>
+          <el-select v-model="silentAllocForm.leader_id" placeholder="点击选择" class="full-width" filterable clearable>
+            <el-option v-for="l in allLeaders" :key="l.leader_id" :label="l.leader_name" :value="l.leader_id" />
+          </el-select>
+
+          <div class="form-label required">发放张数</div>
+          <el-input-number v-model="silentAllocForm.amount" :min="1" :max="999" controls-position="right" class="full-width" />
+          <div class="quick-row">
+            <el-button size="small" plain @click="silentAllocForm.amount = Math.min((silentAllocForm.amount || 0) + 5, 999)">+5</el-button>
+            <el-button size="small" plain @click="silentAllocForm.amount = Math.min((silentAllocForm.amount || 0) + 10, 999)">+10</el-button>
+          </div>
+
+          <el-button type="warning" :loading="silentAllocLoading" class="submit-btn" @click="submitSilentAllocate">确认分发</el-button>
+        </div>
+
+        <div v-show="silentTab === 'deduct'" class="silent-tab-body">
+          <div class="form-label required">资源卡类型</div>
+          <div class="card-type-row">
+            <div class="card-option" :class="{ active: silentDeductForm.card_type === 1, blue: true }" @click="silentDeductForm.card_type = 1">
+              <div class="card-icon"><el-icon><Tickets /></el-icon></div>
+              <div class="card-name">初始资源卡</div>
+              <div class="card-price">¥600/张</div>
+            </div>
+            <div class="card-option" :class="{ active: silentDeductForm.card_type === 2, orange: true }" @click="silentDeductForm.card_type = 2">
+              <div class="card-icon"><el-icon><Star /></el-icon></div>
+              <div class="card-name">补充资源卡</div>
+              <div class="card-price">¥900/张</div>
+            </div>
+          </div>
+
+          <div class="form-label required">选择负责人</div>
+          <el-select v-model="silentDeductForm.leader_id" placeholder="点击选择" class="full-width" filterable clearable @change="onSilentDeductLeaderChange">
+            <el-option v-for="l in allLeaders" :key="l.leader_id" :label="l.leader_name" :value="l.leader_id" />
+          </el-select>
+
+          <div v-if="silentDeductForm.leader_id && silentDeductForm.leader_name" class="deduct-info" style="margin-top:12px">
+            <div class="deduct-avatar">{{ silentDeductForm.leader_name.slice(0, 1) }}</div>
+            <div class="deduct-meta">
+              <div class="deduct-name">{{ silentDeductForm.leader_name }}</div>
+              <div class="deduct-balance">
+                <span class="mini-tag tag-init">初始 {{ silentDeductForm.initial_balance }}</span>
+                <span class="mini-tag tag-supp">补充 {{ silentDeductForm.supplement_balance }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-label required">扣卡数量</div>
+          <el-input-number v-model="silentDeductForm.amount" :min="1" :max="999" controls-position="right" class="full-width" />
+
+          <el-button type="danger" :loading="silentDeductLoading" class="submit-btn" @click="submitSilentDeduct">确认罚扣</el-button>
+        </div>
+      </div>
+    </el-dialog>
+
     <el-drawer v-model="historyShow" :title="historyLeader ? `${historyLeader.leader_name} 资源卡流水` : '资源卡流水'" size="560px" destroy-on-close>
       <div v-loading="historyLoading" class="flow-container">
         <div v-if="deptStats.length" class="stats-card">
@@ -159,7 +236,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
-import { getLeaderBalances, getLeaderDeptStats, getRecords, allocateToLeader, manualDeduct } from '@/api/resource-card'
+import { getLeaderBalances, getLeaderDeptStats, getRecords, allocateToLeader, manualDeduct, silentAllocate, silentDeduct } from '@/api/resource-card'
 import { ElMessage } from 'element-plus'
 import { Tickets, Star } from '@element-plus/icons-vue'
 
@@ -335,6 +412,92 @@ const viewHistory = async (row: any) => {
 }
 
 const filterData = fetchData
+
+const silentShow = ref(false)
+const silentTab = ref<'allocate' | 'deduct'>('allocate')
+const silentAllocForm = ref({ card_type: 1, leader_id: '', amount: 1 })
+const silentAllocLoading = ref(false)
+const silentDeductForm = ref({ card_type: 1, leader_id: '', leader_name: '', balance: 0, initial_balance: 0, supplement_balance: 0, amount: 1 })
+const silentDeductLoading = ref(false)
+
+const showSilentOps = () => {
+  silentTab.value = 'allocate'
+  silentAllocForm.value = { card_type: 1, leader_id: '', amount: 1 }
+  silentDeductForm.value = { card_type: 1, leader_id: '', leader_name: '', balance: 0, initial_balance: 0, supplement_balance: 0, amount: 1 }
+  silentShow.value = true
+}
+
+const submitSilentAllocate = async () => {
+  if (!silentAllocForm.value.leader_id) {
+    ElMessage.warning('请选择分配对象')
+    return
+  }
+  if (!silentAllocForm.value.amount || silentAllocForm.value.amount < 1) {
+    ElMessage.warning('请输入有效的发放张数')
+    return
+  }
+  silentAllocLoading.value = true
+  try {
+    const leader = allLeaders.value.find(l => l.leader_id === silentAllocForm.value.leader_id)
+    const payload = {
+      leader_id: silentAllocForm.value.leader_id,
+      leader_name: leader?.leader_name || '',
+      amount: silentAllocForm.value.amount,
+      card_source: silentAllocForm.value.card_type,
+      unit_price: cardPriceMap[silentAllocForm.value.card_type] || 0,
+    }
+    const res = await silentAllocate(payload)
+    if (res.code === 0) {
+      ElMessage.success('发卡成功')
+      silentShow.value = false
+      fetchData()
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  } finally {
+    silentAllocLoading.value = false
+  }
+}
+
+const onSilentDeductLeaderChange = (val: string) => {
+  const leader = allLeaders.value.find(l => l.leader_id === val)
+  if (leader) {
+    silentDeductForm.value.leader_name = leader.leader_name || ''
+    silentDeductForm.value.balance = leader.balance || 0
+    silentDeductForm.value.initial_balance = leader.initial_balance || 0
+    silentDeductForm.value.supplement_balance = leader.supplement_balance || 0
+  }
+}
+
+const submitSilentDeduct = async () => {
+  if (!silentDeductForm.value.leader_id) {
+    ElMessage.warning('请选择负责人')
+    return
+  }
+  if (!silentDeductForm.value.amount || silentDeductForm.value.amount < 1) {
+    ElMessage.warning('请输入有效的扣卡数量')
+    return
+  }
+  silentDeductLoading.value = true
+  try {
+    const payload = {
+      leader_id: silentDeductForm.value.leader_id,
+      leader_name: silentDeductForm.value.leader_name,
+      amount: silentDeductForm.value.amount,
+      card_source: silentDeductForm.value.card_type,
+    }
+    const res = await silentDeduct(payload)
+    if (res.code === 0) {
+      ElMessage.success('扣卡成功')
+      silentShow.value = false
+      fetchData()
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  } finally {
+    silentDeductLoading.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -431,4 +594,10 @@ const filterData = fetchData
 .deduct-meta { flex: 1; }
 .deduct-name { font-size: 15px; color: #1e293b; font-weight: 600; margin-bottom: 2px; }
 .deduct-balance { display: flex; gap: 6px; margin-top: 4px; }
+
+.silent-tabs { display: flex; flex-direction: column; }
+.silent-tab-header { display: flex; border-bottom: 1px solid #e2e8f0; margin-bottom: 4px; }
+.silent-tab-item { flex: 1; text-align: center; padding: 10px 0; cursor: pointer; font-size: 14px; color: #94a3b8; font-weight: 500; transition: all .2s; border-bottom: 2px solid transparent; }
+.silent-tab-item.active { color: #f59e0b; border-bottom-color: #f59e0b; }
+.silent-tab-body { padding: 4px 0; }
 </style>
