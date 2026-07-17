@@ -7,6 +7,11 @@ export interface AssetRecord {
   code: string;
   name: string;
   category: string;
+  categoryLv1Name?: string;
+  categoryLv1Code?: string;
+  categoryLv2Name?: string;
+  categoryLv2Code?: string;
+  qrCode?: string;
   model: string;
   unit: string;
   quantity: number;
@@ -39,6 +44,7 @@ export interface AssetRecord {
   createId?: string;
   createName?: string;
   updateTime?: string;
+  deleteTime?: string;
 }
 
 /** 后端snake_case原始字段接口 */
@@ -48,6 +54,11 @@ interface RawAsset {
   code: string;
   name: string;
   category: string;
+  category_lv1_name?: string;
+  category_lv1_code?: string;
+  category_lv2_name?: string;
+  category_lv2_code?: string;
+  qr_code?: string;
   model: string;
   unit: string;
   quantity: number;
@@ -80,6 +91,7 @@ interface RawAsset {
   create_id?: string;
   create_name?: string;
   update_time?: string;
+  delete_time?: string;
 }
 
 /** 看板数据接口 */
@@ -100,6 +112,11 @@ function toCamelCase(raw: RawAsset): AssetRecord {
     code: raw.code,
     name: raw.name,
     category: raw.category,
+    categoryLv1Name: raw.category_lv1_name,
+    categoryLv1Code: raw.category_lv1_code,
+    categoryLv2Name: raw.category_lv2_name,
+    categoryLv2Code: raw.category_lv2_code,
+    qrCode: raw.qr_code,
     model: raw.model,
     unit: raw.unit,
     quantity: raw.quantity,
@@ -132,6 +149,7 @@ function toCamelCase(raw: RawAsset): AssetRecord {
     createId: raw.create_id,
     createName: raw.create_name,
     updateTime: raw.update_time,
+    deleteTime: raw.delete_time,
   };
 }
 
@@ -142,6 +160,10 @@ function toSnakeCase(asset: Partial<AssetRecord>): Record<string, unknown> {
     code: 'code',
     name: 'name',
     category: 'category',
+    categoryLv1Name: 'category_lv1_name',
+    categoryLv1Code: 'category_lv1_code',
+    categoryLv2Name: 'category_lv2_name',
+    categoryLv2Code: 'category_lv2_code',
     model: 'model',
     unit: 'unit',
     quantity: 'quantity',
@@ -186,18 +208,35 @@ export async function getDashboard(): Promise<DashboardData> {
   return res.data;
 }
 
+/** 获取资产分类树（级联选择器用） */
+export async function getCategoryTree(): Promise<{
+  major_name: string;
+  major_code: string;
+  children: { sub_name: string; sub_code: string }[];
+}[]> {
+  const res = await request.get('/FixedAsset/categories') as {
+    code: number;
+    data: { major_name: string; major_code: string; children: { sub_name: string; sub_code: string }[] }[];
+  };
+  return res.data || [];
+}
+
 /** 获取资产列表（分页+搜索） */
 export async function getAssetList(params: {
   page?: number;
   size?: number;
   keyword?: string;
   category?: string;
+  categoryLv1Code?: string;
+  department?: string;
   user?: string;
   status?: string;
 }): Promise<{ list: AssetRecord[]; total: number; pageCount: number }> {
   const cleanParams: Record<string, string> = {};
   if (params.keyword) cleanParams.keyword = params.keyword;
   if (params.category) cleanParams.category = params.category;
+  if (params.categoryLv1Code) cleanParams.category_lv1_code = params.categoryLv1Code;
+  if (params.department) cleanParams.department = params.department;
   if (params.user) cleanParams.user = params.user;
   if (params.status) cleanParams.status = params.status;
 
@@ -233,12 +272,95 @@ export function deleteAsset(id: number): Promise<void> {
   return request.delete(`/FixedAsset/delete/${id}`);
 }
 
+/** 批量删除资产 */
+export function batchDeleteAssets(ids: number[]): Promise<void> {
+  return request.post('/FixedAsset/delete/batch', ids);
+}
+
+/** 获取回收站列表 */
+export async function getRecycleBin(params: {
+  page?: number;
+  size?: number;
+  keyword?: string;
+}): Promise<{ list: AssetRecord[]; total: number; pageCount: number }> {
+  const cleanParams: Record<string, string> = {};
+  if (params.keyword) cleanParams.keyword = params.keyword;
+  const res = await request.get('/FixedAsset/recycle-bin', {
+    params: { ...cleanParams, page: params.page || 1, size: params.size || 20 },
+  }) as { code: number; data: RawAsset[]; total: number; page_count: number };
+  return {
+    list: (res.data || []).map(toCamelCase),
+    total: res.total || 0,
+    pageCount: res.page_count || 1,
+  };
+}
+
+/** 恢复单个资产 */
+export function restoreAsset(id: number): Promise<void> {
+  return request.put(`/FixedAsset/restore/${id}`);
+}
+
+/** 批量恢复资产 */
+export function restoreBatch(ids: number[]): Promise<void> {
+  return request.put('/FixedAsset/restore/batch', ids);
+}
+
+/** 永久删除单个资产 */
+export function permanentDelete(id: number): Promise<void> {
+  return request.delete(`/FixedAsset/delete/permanent/${id}`);
+}
+
+/** 批量永久删除资产 */
+export function permanentDeleteBatch(ids: number[]): Promise<void> {
+  return request.delete('/FixedAsset/delete/permanent/batch', { data: ids });
+}
+
+/** 导出固定资产 Excel */
+export async function exportAssetList(params: {
+  keyword?: string;
+  category?: string;
+  department?: string;
+  user?: string;
+  status?: string;
+}): Promise<Blob> {
+  const cleanParams: Record<string, string> = {};
+  if (params.keyword) cleanParams.keyword = params.keyword;
+  if (params.category) cleanParams.category = params.category;
+  if (params.department) cleanParams.department = params.department;
+  if (params.user) cleanParams.user = params.user;
+  if (params.status) cleanParams.status = params.status;
+
+  const res = await request.get('/FixedAsset/export', {
+    params: cleanParams,
+    responseType: 'blob',
+  });
+  return res as unknown as Blob;
+}
+
+/** 操作日志记录 */
+export interface AssetLogRecord {
+  id: number;
+  asset_id: number;
+  action_type: string;
+  content: string;
+  create_time: string;
+  create_id: string;
+  create_name: string;
+}
+
+/** 获取资产操作日志 */
+export async function getAssetLogs(assetId: number): Promise<AssetLogRecord[]> {
+  const res = await request.get(`/FixedAsset/logs/${assetId}`) as { data: AssetLogRecord[] };
+  return res.data || [];
+}
+
 /** 上传Excel直接导入 */
-export async function uploadExcel(file: File): Promise<{ count: number }> {
+export async function uploadExcel(file: File): Promise<{ count: number; skipped: number }> {
   const formData = new FormData();
   formData.append('file', file);
   const res = await request.post('/FixedAsset/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-  }) as { count: number };
-  return { count: res.count ?? 0 };
+    timeout: 120000,
+  }) as { count: number; skipped: number };
+  return { count: res.count ?? 0, skipped: res.skipped ?? 0 };
 }

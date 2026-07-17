@@ -39,6 +39,7 @@
             <el-option label="已完成" :value="5" />
             <el-option label="已撤回" :value="-1" />
             <el-option label="已驳回" :value="-2" />
+            <el-option label="已终止" :value="-10" />
           </el-select>
         </el-form-item>
         <div class="search-spacer" />
@@ -76,11 +77,16 @@
             <span v-else class="empty-text">-</span>
           </template>
         </el-table-column>
+        <el-table-column label="招聘人数" width="70" align="center" prop="recruit_count">
+          <template #default="{ row }">
+            {{ row.recruit_count || 1 }}人
+          </template>
+        </el-table-column>
         <el-table-column label="目前批次" min-width="65">
           <template #default="{ row }">第{{ row.max_round || 1 }}批</template>
         </el-table-column>
         <el-table-column prop="demand_user_name" label="需求人" min-width="70" />
-        <el-table-column label="部门" min-width="80">
+        <el-table-column label="部门" min-width="80" show-overflow-tooltip>
           <template #default="{ row }">
             {{ deptMap[row.dept_id] || row.dept_name || row.dept_id || '-' }}
           </template>
@@ -109,6 +115,9 @@
           <template #default="{ row }">
             <div v-if="row.status === 0" class="consume-info-pending">
               <el-tag size="small" type="info" effect="plain">待扣:{{ row.card_consumed ?? 0 }}</el-tag>
+            </div>
+            <div v-else-if="row.status === -10" class="consume-info">
+              <el-tag size="small" type="danger" effect="plain">已终止</el-tag>
             </div>
             <div v-else class="consume-info">
               <div class="tag-init">初:{{ row.initial_consumed ?? 0 }}</div>
@@ -397,7 +406,7 @@ const onSearchInput = () => {
 }
 
 const statusText = (s: number) => {
-  const map: Record<number, string> = { 0: '审批中', 1: '招聘中', 5: '已完成', 10: '已入职', '-1': '已撤回', '-2': '已驳回' }
+  const map: Record<number, string> = { 0: '审批中', 1: '招聘中', 5: '已完成', 10: '已入职', '-1': '已撤回', '-2': '已驳回', '-10': '已终止' }
   return map[s] || '招聘中'
 }
 const statusType = (s: number) => {

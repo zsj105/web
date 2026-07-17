@@ -19,6 +19,24 @@ export const pcRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/pc/fixed-asset/assets-list.vue'),
         meta: { title: '资产台账管理', icon: 'Tickets' },
       },
+      {
+        path: 'recycle-bin',
+        name: 'PcFixedAssetRecycleBin',
+        component: () => import('@/views/pc/fixed-asset/recycle-bin.vue'),
+        meta: { title: '回收站', icon: 'Delete' },
+      },
+      {
+        path: 'asset-category',
+        name: 'PcFixedAssetCategory',
+        component: () => import('@/views/pc/fixed-asset/asset-category.vue'),
+        meta: { title: '资产分类管理', icon: 'Collection' },
+      },
+      {
+        path: 'qr-code',
+        name: 'PcFixedAssetQrCode',
+        component: () => import('@/views/pc/fixed-asset/qr-code.vue'),
+        meta: { title: '二维码管理', icon: 'Postcard' },
+      },
     ],
   },
 
@@ -61,12 +79,6 @@ export const pcRoutes: RouteRecordRaw[] = [
     redirect: '/pc/quality-card/records',
     meta: { app: 'quality-card', title: '品控卡管理' },
     children: [
-      {
-        path: 'allocate',
-        name: 'PcQualityCardAllocate',
-        component: () => import('@/views/pc/quality-card/allocate.vue'),
-        meta: { title: '分配管理', icon: 'Coin', roles: ['管理员'] },
-      },
       {
         path: 'records',
         name: 'PcQualityCardRecords',

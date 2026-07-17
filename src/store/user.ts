@@ -23,6 +23,9 @@ export const useUserStore = defineStore('user', () => {
   const qcRoles = ref<string[]>(
     (() => { try { return JSON.parse(localStorage.getItem('qc_roles') || '[]'); } catch { return []; } })()
   );
+  const qcOrgs = ref<any[]>(
+    (() => { try { return JSON.parse(localStorage.getItem('qc_orgs') || '[]'); } catch { return []; } })()
+  );
 
   // 从本地缓存载入已登录用户，保障刷新不丢失
   const localToken = localStorage.getItem('qy_token') || localStorage.getItem('rc_token') || '';
@@ -62,6 +65,10 @@ export const useUserStore = defineStore('user', () => {
       if (res.code === 0 && res.data?.roles) {
         qcRoles.value = res.data.roles;
         localStorage.setItem('qc_roles', JSON.stringify(res.data.roles));
+      }
+      if (res.data?.c_orgs) {
+        qcOrgs.value = res.data.c_orgs;
+        localStorage.setItem('qc_orgs', JSON.stringify(res.data.c_orgs));
       }
     } catch (e) {
       console.error('获取品控卡角色失败', e);
@@ -157,6 +164,7 @@ export const useUserStore = defineStore('user', () => {
     did,
     rcRole,
     qcRoles,
+    qcOrgs,
     loginByQyCode,
     logout,
     setLoginState,

@@ -20,15 +20,6 @@
           <span v-show="!sidebarCollapsed" class="menu-text">{{ item.title }}</span>
         </router-link>
       </nav>
-      <div v-if="appKey !== 'resource-card'" class="sidebar-footer">
-        <div class="user-badge" :title="sidebarCollapsed ? `${displayName} (${roleText})` : ''">
-          <div class="avatar">{{ userInitials }}</div>
-          <div v-show="!sidebarCollapsed" class="user-info">
-            <span class="name">{{ displayName }}</span>
-            <span class="role">{{ roleText }}</span>
-          </div>
-        </div>
-      </div>
     </aside>
 
     <main class="main-content" :class="appKey === 'resource-card' ? 'rc-content' : ''">
@@ -38,14 +29,12 @@
           <h3>{{ currentRouteTitle }}</h3>
         </div>
         <div class="header-right">
-          <template v-if="appKey === 'resource-card'">
-            <div class="user-badge rc-user">
-              <div class="user-info">
-                <span class="name">{{ displayName }}</span>
-                <span class="role">{{ roleText }}</span>
-              </div>
+          <div class="user-badge header-user" :class="appKey === 'resource-card' ? 'rc-user' : ''">
+            <div class="user-info">
+              <span class="name">{{ displayName }}</span>
+              <span class="role" v-if="roleText">（{{ roleText }}）</span>
             </div>
-          </template>
+          </div>
           <span class="env-time">{{ currentDate }}</span>
         </div>
       </header>
@@ -65,10 +54,10 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useUserStore } from '@/store/user';
-import { Expand, Fold, OfficeBuilding, Collection, Coin, UserFilled, Wallet, CirclePlusFilled, Histogram, Tickets } from '@element-plus/icons-vue';
+import { Expand, Fold, OfficeBuilding, Collection, Coin, UserFilled, Wallet, CirclePlusFilled, Histogram, Tickets, Delete, Postcard } from '@element-plus/icons-vue';
 
 const iconMap: Record<string, any> = {
-  Collection, Coin, UserFilled, Wallet, CirclePlusFilled, Histogram, Tickets, OfficeBuilding,
+  Collection, Coin, UserFilled, Wallet, CirclePlusFilled, Histogram, Tickets, OfficeBuilding, Delete, Postcard,
 };
 
 const route = useRoute();
@@ -109,17 +98,12 @@ const displayName = computed(() => {
   return userStore.uname || userStore.uid || '未知用户';
 });
 
-const userInitials = computed(() => {
-  const name = displayName.value;
-  if (name.length >= 2) return name.substring(0, 2);
-  return name;
-});
-
 const roleText = computed(() => {
   const app = route.matched[0]?.meta?.app as string;
   if (app === 'resource-card') return userStore.rcRole || '';
-  if (app === 'quality-card') return (userStore.qcRoles?.[0] || '');
-  if (app === 'fixed-asset') return '管理员';
+  if (app === 'quality-card') {
+    return '';
+  }
   return '';
 });
 
@@ -140,7 +124,7 @@ const menuItems = computed(() => {
     .map((child) => ({
       path: parent.path + '/' + child.path,
       title: (child.meta?.title as string) || '',
-      icon: iconMap[(child.meta?.icon as string)] || Document,
+      icon: iconMap[(child.meta?.icon as string)] || Collection,
     }));
 });
 </script>
@@ -173,7 +157,6 @@ const menuItems = computed(() => {
 
 .sidebar.collapsed .logo { justify-content: center; padding: 24px 0; }
 .sidebar.collapsed .menu-item { justify-content: center; padding: 12px 0; }
-.sidebar.collapsed .user-badge { justify-content: center; }
 .sidebar.collapsed .icon { margin: 0; }
 
 .logo {
@@ -269,11 +252,6 @@ const menuItems = computed(() => {
   box-shadow: 0 4px 12px rgba(236, 64, 122, 0.4);
 }
 
-.sidebar-footer {
-  padding: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
 .user-badge {
   display: flex;
   align-items: center;
@@ -283,31 +261,25 @@ const menuItems = computed(() => {
   border-radius: 6px;
 }
 
-.avatar {
-  width: 36px;
-  height: 36px;
-  background: var(--qy-primary);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-weight: bold;
-  font-size: 12px;
+.header-user {
+  background: none;
+  padding: 0;
+  gap: 0;
 }
 
-.sidebar .user-info {
+.header-user .user-info {
   display: flex;
-  flex-direction: column;
-  color: #fff;
+  align-items: baseline;
+  gap: 4px;
 }
 
-.sidebar .user-info .name {
-  font-size: 14px;
+.header-user .name {
+  font-size: 13px;
   font-weight: 500;
+  color: #1e293b;
 }
 
-.sidebar .user-info .role {
+.header-user .role {
   font-size: 11px;
   color: #64748b;
 }

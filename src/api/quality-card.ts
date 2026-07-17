@@ -1,17 +1,5 @@
 import request from './request'
 
-export function getBalanceDetail(params: Record<string, any>): Promise<any> {
-  return request.get('/QualityCard/BalanceDetail', { params })
-}
-
-export function getBalanceList(params: Record<string, any>): Promise<any> {
-  return request.get('/QualityCard/BalanceList', { params })
-}
-
-export function getRecordList(params: Record<string, any>): Promise<any> {
-  return request.get('/QualityCard/RecordList', { params })
-}
-
 export function getUserRole(): Promise<any> {
   return request.get('/QualityCard/UserRole')
 }
@@ -32,20 +20,8 @@ export function confirm(data: any): Promise<any> {
   return request.post('/QualityCard/Confirm', data)
 }
 
-export function applyRemind(data: any): Promise<any> {
-  return request.post('/QualityCard/ApplyRemind', data)
-}
-
 export function pollApprovals(): Promise<any> {
   return request.post('/QualityCard/PollApprovals')
-}
-
-export function allocate(data: any): Promise<any> {
-  return request.post('/QualityCard/Allocate', data)
-}
-
-export function distributeToC(data: any): Promise<any> {
-  return request.post('/QualityCard/DistributeToC', data)
 }
 
 export function getCLevelUsers(params: Record<string, any>): Promise<any> {
@@ -60,6 +36,52 @@ export function getSGUsers(): Promise<any> {
   return request.get('/QualityCard/SGUsers')
 }
 
-export function getSupplementPrice(params: Record<string, any>): Promise<any> {
-  return request.get('/QualityCard/SupplementPrice', { params })
+export function getAllUsers(): Promise<any> {
+  return request.get('/QualityCard/AllUsers')
+}
+
+export function complaintSearch(params: Record<string, any>): Promise<any> {
+  return request.get('/QualityCard/ComplaintSearch', { params })
+}
+
+export function createComplaint(data: any): Promise<any> {
+  return request.post('/QualityCard/CreateComplaint', data)
+}
+
+export function completeApply(data: any): Promise<any> {
+  return request.post('/QualityCard/Complete', data)
+}
+
+export function createComplaintFromOrder(data: any): Promise<any> {
+  return request.post('/QualityCard/CreateComplaintFromOrder', data)
+}
+
+export function queryOrder(params: Record<string, any>): Promise<any> {
+  return request.get('/QualityCard/QueryOrder', { params })
+}
+
+export function orderSearch(params: Record<string, any>): Promise<any> {
+  return request.get('/QualityCard/OrderSearch', { params })
+}
+
+export function checkDuplicateOrder(params: any): Promise<any> {
+  return request.get('/QualityCard/CheckDuplicateOrder', { params })
+}
+
+export function updateFee(data: any): Promise<any> {
+  return request.post('/QualityCard/UpdateFee', data)
+}
+
+export function deleteApply(data: any): Promise<any> {
+  return request.post('/QualityCard/Delete', data)
+}
+
+export async function exportQualityCard(params: any): Promise<Blob> {
+  const res = await request({
+    url: '/QualityCard/Export',
+    method: 'get',
+    params,
+    responseType: 'blob'
+  })
+  return res as unknown as Blob
 }

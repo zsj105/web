@@ -47,6 +47,7 @@
         <el-option label="已完成" :value="5" />
         <el-option label="已撤回" :value="-1" />
         <el-option label="已驳回" :value="-2" />
+        <el-option label="已终止" :value="-10" />
       </el-select>
     </div>
 
@@ -100,9 +101,12 @@
                   <span>{{ item.demand_user_name }}</span>
                 </div>
                 <div class="consume-tags">
-                  <template v-if="item.status >= 1">
+                  <template v-if="item.status >= 1 && item.status !== -10">
                     <span class="tag tag-init">初 {{ item.initial_consumed ?? 0 }}</span>
                     <span class="tag tag-supp">补 {{ item.supplement_consumed ?? 0 }}</span>
+                  </template>
+                  <template v-else-if="item.status === -10">
+                    <span class="tag tag-init">已终止</span>
                   </template>
                 </div>
               </div>
@@ -571,7 +575,7 @@ const statusType = (s) => {
 }
 
 const statusText = (s) => {
-  const map = { 0: '审批中', 1: '招聘中', 10: '已入职', '-1': '已撤回', '-2': '已驳回' }
+  const map = { 0: '审批中', 1: '招聘中', 10: '已入职', '-1': '已撤回', '-2': '已驳回', '-10': '已终止' }
   return map[s] || '招聘中'
 }
 

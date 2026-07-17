@@ -10,8 +10,7 @@ function isMobileDevice(): boolean {
 
 const pcToMobile: Record<string, string> = {
   '/pc/resource-card/index': '/mobile/resource-card/index',
-  '/pc/fixed-asset/dashboard': '/mobile/fixed-asset/home',
-  '/pc/fixed-asset/assets-list': '/mobile/fixed-asset/home',
+  '/pc/fixed-asset/assets-list': '/pc/fixed-asset/assets-list',
 };
 
 const router = createRouter({
@@ -70,8 +69,10 @@ router.beforeEach((to, _from) => {
   }
 
   // 没有 token 且不是 dev-login 页 → 跳转到提示页
+  const publicRoutes = ['/mobile/fixed-asset/scan-result'];
+  const isPublic = publicRoutes.some(p => to.path.startsWith(p));
   const isAppRoute = to.path.startsWith('/pc/') || to.path.startsWith('/mobile/');
-  if (isAppRoute && !userStore.token) {
+  if (isAppRoute && !userStore.token && !isPublic) {
     return '/dev-login';
   }
 

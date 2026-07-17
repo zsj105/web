@@ -1,40 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 export const mobileRoutes: RouteRecordRaw[] = [
-  // ===== 固定资产 =====
-  {
-    path: '/mobile/fixed-asset',
-    component: () => import('@/views/mobile/layout.vue'),
-    redirect: '/mobile/fixed-asset/home',
-    meta: { app: 'fixed-asset', title: '固定资产' },
-    children: [
-      {
-        path: 'home',
-        name: 'MobileFixedAssetHome',
-        component: () => import('@/views/mobile/fixed-asset/home.vue'),
-        meta: { title: '工作台', icon: 'apps-o', tabBar: true },
-      },
-      {
-        path: 'scan-inventory',
-        name: 'MobileFixedAssetScanInventory',
-        component: () => import('@/views/mobile/fixed-asset/scan-inventory.vue'),
-        meta: { title: '扫码盘点', icon: 'scan', tabBar: true },
-      },
-      {
-        path: 'assets-detail/:id?',
-        name: 'MobileFixedAssetAssetsDetail',
-        component: () => import('@/views/mobile/fixed-asset/assets-detail.vue'),
-        meta: { title: '资产履历卡片' },
-      },
-      {
-        path: 'flow-apply',
-        name: 'MobileFixedAssetFlowApply',
-        component: () => import('@/views/mobile/fixed-asset/flow-apply.vue'),
-        meta: { title: '流转申请', icon: 'notes-o', tabBar: true },
-      },
-    ],
-  },
-
   // ===== 资源卡 =====
   {
     path: '/mobile/resource-card',
@@ -79,21 +45,9 @@ export const mobileRoutes: RouteRecordRaw[] = [
   {
     path: '/mobile/quality-card',
     component: () => import('@/views/mobile/layout.vue'),
-    redirect: '/mobile/quality-card/index',
+    redirect: '/mobile/quality-card/records',
     meta: { app: 'quality-card', title: '品控卡' },
     children: [
-      {
-        path: 'index',
-        name: 'MobileQualityCardIndex',
-        component: () => import('@/views/mobile/quality-card/index.vue'),
-        meta: { title: '品控卡首页', icon: 'vip-card-o', tabBar: true },
-      },
-      {
-        path: 'allocate',
-        name: 'MobileQualityCardAllocate',
-        component: () => import('@/views/mobile/quality-card/allocate.vue'),
-        meta: { title: '品控卡分配', icon: 'send-gift-o', tabBar: true },
-      },
       {
         path: 'records',
         name: 'MobileQualityCardRecords',
@@ -109,21 +63,12 @@ export const mobileRoutes: RouteRecordRaw[] = [
     ],
   },
 
-  // 向后兼容
+  // ===== 固定资产（扫码落地页） =====
   {
-    path: '/mobile/home',
-    redirect: '/mobile/fixed-asset/home',
-  },
-  {
-    path: '/mobile/scan-inventory',
-    redirect: '/mobile/fixed-asset/scan-inventory',
-  },
-  {
-    path: '/mobile/assets-detail/:id?',
-    redirect: '/mobile/fixed-asset/assets-detail/:id?',
-  },
-  {
-    path: '/mobile/flow-apply',
-    redirect: '/mobile/fixed-asset/flow-apply',
+    path: '/mobile/fixed-asset/scan-result/:id',
+    name: 'MobileFixedAssetScanResult',
+    component: () => import('@/views/mobile/fixed-asset/scan-result.vue'),
+    meta: { title: '资产详情' },
   },
 ];
+

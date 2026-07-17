@@ -20,17 +20,5 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/element-plus')) return 'ui-element';
-          if (id.includes('node_modules/vant')) return 'ui-vant';
-          if (id.includes('node_modules/vue') || id.includes('node_modules/@vue')) return 'vue';
-          if (id.includes('node_modules/vue-router') || id.includes('node_modules/pinia')) return 'vue';
-          if (id.includes('node_modules/axios')) return 'vue';
-          if (id.includes('node_modules/echarts')) return 'echarts';
-        },
-      },
-    },
   },
 })
